@@ -1,0 +1,55 @@
+# Optional backup copy of the site at https://easimmons.github.io/
+# (a URL that works on networks whose DNS blocks simmonse.com).
+#
+# Setup, once:
+#   1. On GitHub, create a new public repo named exactly:  easimmons.github.io
+#   2. In that repo: Add file -> Create new file -> name it  .github/workflows/deploy.yml
+#      and paste this whole file in. Commit.
+#   3. Repo Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
+#   4. Actions tab -> "Mirror the portfolio" -> Run workflow.
+#
+# After that it rebuilds itself from the portfolio repo every 6 hours, or whenever
+# you press "Run workflow". The main site at www.simmonse.com is unaffected.
+
+name: Mirror the portfolio
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: easimmons/portfolio
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python build.py
+      - run: rm -f site/CNAME
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
